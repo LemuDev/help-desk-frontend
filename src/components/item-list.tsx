@@ -1,6 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
-import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -20,6 +27,17 @@ export type ItemDetailLink<ItemT> = {
   href: (item: ItemT) => Href;
   /** Lo que lee el lector de pantalla en la fila. */
   label: (item: ItemT) => string;
+};
+
+/** Para cambiar la lista desde fuera, p.ej. con un aviso en tiempo real. */
+export type ItemListController<ItemT> = {
+  /** Recarga la pagina 1 dejando la lista a la vista. */
+  revalidate: () => void;
+  has: (key: string) => boolean;
+  /** Sustituye un item ya cargado. */
+  update: (item: ItemT) => void;
+  remove: (key: string) => void;
+  isPastFirstPage: () => boolean;
 };
 
 type ItemListProps<ItemT> = {
@@ -45,6 +63,7 @@ type ItemListProps<ItemT> = {
   size?: number;
   /** Con esto las filas se pueden tocar y abren su pantalla de detalle. */
   detail?: ItemDetailLink<ItemT>;
+  controllerRef?: RefObject<ItemListController<ItemT> | null>;
 };
 
 /** Lo que se espera a que el usuario pare de teclear antes de pedir a la API. */
@@ -66,6 +85,7 @@ export function ItemList<ItemT>({
   emptyLabel = "No hay nada todavia.",
   size,
   detail,
+  controllerRef,
 }: ItemListProps<ItemT>) {
   const theme = useTheme();
 
@@ -89,11 +109,22 @@ export function ItemList<ItemT>({
     hasMore,
     refresh,
     loadMore,
+    revalidate,
+    has,
+    update,
+    remove,
+    isPastFirstPage,
   } = usePaginated(fetchPage, {
     size,
     search,
     keyOf: keyExtractor,
   });
+
+  useImperativeHandle(
+    controllerRef,
+    () => ({ revalidate, has, update, remove, isPastFirstPage }),
+    [revalidate, has, update, remove, isPastFirstPage],
+  );
 
   const isSearching = search.length > 0;
   const isEmpty = items.length === 0;

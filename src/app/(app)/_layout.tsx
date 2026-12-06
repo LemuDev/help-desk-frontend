@@ -2,6 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Stack, Tabs } from "expo-router";
 
 import { TopBar } from "@/components/top-bar";
+import { usePushNotifications } from "@/hooks/use-push-notifications";
+import { useRealtimeConnection } from "@/hooks/use-ticket-events";
 import { useTheme } from "@/hooks/use-theme";
 import { can, isCustomer } from "@/lib/permissions";
 import { SCREEN_PERMISSIONS } from "@/lib/screen-permissions";
@@ -17,6 +19,8 @@ import { useAuthStore } from "@/store/auth-store";
  */
 export default function AppLayout() {
   const user = useAuthStore((state) => state.user);
+  useRealtimeConnection();
+  usePushNotifications();
 
   return isCustomer(user) ? <CustomerTabs /> : <StaffStack />;
 }

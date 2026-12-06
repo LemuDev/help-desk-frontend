@@ -16,6 +16,7 @@ import { initials } from "@/lib/initials";
 import { canPickCompanyScope } from "@/lib/permissions";
 import { useAuthStore } from "@/store/auth-store";
 import { useCompanyScopeStore } from "@/store/company-scope-store";
+import { useThemeStore } from "@/store/theme-store";
 
 type TopBarProps = {
   /** El `title` de la pantalla. En `index` no se pone y se ve el nombre de la app. */
@@ -52,6 +53,8 @@ export function TopBar({
   const logout = useAuthStore((state) => state.logout);
   const scopedCompany = useCompanyScopeStore((state) => state.company);
   const setScopedCompany = useCompanyScopeStore((state) => state.setCompany);
+  const isDark = useThemeStore((state) => state.scheme === "dark");
+  const toggleTheme = useThemeStore((state) => state.toggle);
 
   const triggerRef = useRef<View>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -124,19 +127,37 @@ export function TopBar({
           </Text>
         </View>
 
-        <Pressable
-          ref={triggerRef}
-          className="h-10 w-10 items-center justify-center rounded-full bg-element active:opacity-70 dark:bg-element-dark"
-          onPress={openMenu}
-          accessibilityRole="button"
-          accessibilityLabel="Abrir menu de la cuenta"
-          accessibilityState={{ expanded: isOpen }}
-          hitSlop={8}
-        >
-          <Text className="text-sm font-bold text-content dark:text-content-dark">
-            {initials(user?.full_name, user?.username)}
-          </Text>
-        </Pressable>
+        <View className="flex-row items-center gap-3">
+          <Pressable
+            className="h-10 w-10 items-center justify-center rounded-full active:opacity-60"
+            onPress={toggleTheme}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro"
+            }
+            hitSlop={4}
+          >
+            <Ionicons
+              name={isDark ? "sunny-outline" : "moon-outline"}
+              size={22}
+              color={theme.text}
+            />
+          </Pressable>
+
+          <Pressable
+            ref={triggerRef}
+            className="h-10 w-10 items-center justify-center rounded-full bg-element active:opacity-70 dark:bg-element-dark"
+            onPress={openMenu}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir menu de la cuenta"
+            accessibilityState={{ expanded: isOpen }}
+            hitSlop={4}
+          >
+            <Text className="text-sm font-bold text-content dark:text-content-dark">
+              {initials(user?.full_name, user?.username)}
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* Que se note que las listas estan filtradas: sin esto, una lista

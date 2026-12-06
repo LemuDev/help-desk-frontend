@@ -1,5 +1,6 @@
 import { AxiosHeaders, create, isAxiosError, type AxiosError } from 'axios';
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 import type { ApiError } from '@/types';
 
@@ -17,8 +18,20 @@ function guessDevHost(): string | null {
   return host ? `http://${host}:8000` : null;
 }
 
-export const API_URL =
-  process.env.EXPO_PUBLIC_API_URL ?? guessDevHost() ?? 'http://localhost:8000';
+/**
+ * Backend local en el PC. En el emulador Android `localhost` es el propio
+ * emulador, y el PC se ve como `10.0.2.2`; web e iOS simulador comparten red.
+ */
+function localApiUrl(): string {
+  return Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://localhost:8000';
+}
+
+/** Con `EXPO_PUBLIC_DEBUG=true` se ignora la URL fija y cada plataforma usa la suya. */
+const IS_DEBUG = process.env.EXPO_PUBLIC_DEBUG === 'true';
+
+export const API_URL = IS_DEBUG
+  ? localApiUrl()
+  : (process.env.EXPO_PUBLIC_API_URL ?? guessDevHost() ?? 'http://localhost:8000');
 
 export const api = create({
   baseURL: API_URL,

@@ -1,7 +1,9 @@
-import { ScrollView, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { initials } from "@/lib/initials";
+import { enablePush, getPushStatus, type PushStatus } from "@/lib/push";
 import { useAuthStore } from "@/store/auth-store";
 import { Action } from "@/types";
 
@@ -48,6 +50,9 @@ export default function ProfileScreen() {
           <Row label="Cuenta creada" value={formatDateTime(user.created_at)} />
         </View>
 
+        {/* En nativo el permiso se pide al abrir la app; en web exige un gesto. */}
+        {Platform.OS === "web" ? <WebPushCard /> : null}
+
         <View className="gap-3">
           <Text className="text-base font-semibold text-content dark:text-content-dark">
             Permisos
@@ -81,6 +86,64 @@ export default function ProfileScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+const WEB_PUSH_MESSAGES: Record<Exclude<PushStatus, "disabled">, string> = {
+  enabled: "Activadas en este navegador.",
+  denied: "Bloqueadas: permitelas en los ajustes del navegador.",
+  unsupported: "Este navegador no admite notificaciones.",
+  unavailable: "No se pudieron activar. Intentalo mas tarde.",
+};
+
+function WebPushCard() {
+  const [status, setStatus] = useState<PushStatus | null>(null);
+  const [isEnabling, setIsEnabling] = useState(false);
+
+  useEffect(() => {
+    let isCurrent = true;
+    void getPushStatus().then((next) => isCurrent && setStatus(next));
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
+  async function handleEnable() {
+    setIsEnabling(true);
+    setStatus(await enablePush());
+    setIsEnabling(false);
+  }
+
+  if (status === null) return null;
+  // "unavailable" se puede reintentar; lo demas no depende de volver a tocar.
+  const canEnable = status === "disabled" || status === "unavailable";
+
+  return (
+    <View className="gap-3">
+      <Text className="text-base font-semibold text-content dark:text-content-dark">
+        Notificaciones
+      </Text>
+      {status !== "disabled" ? (
+        <Text className="text-sm text-muted dark:text-muted-dark">
+          {WEB_PUSH_MESSAGES[status]}
+        </Text>
+      ) : null}
+      {canEnable ? (
+        <Pressable
+          className={`items-center rounded-xl bg-brand py-3 active:opacity-80 dark:bg-brand-dark ${
+            isEnabling ? "opacity-50" : ""
+          }`}
+          onPress={handleEnable}
+          disabled={isEnabling}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isEnabling, busy: isEnabling }}
+        >
+          <Text className="text-base font-semibold text-white">
+            {isEnabling ? "Activando..." : "Activar notificaciones"}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 

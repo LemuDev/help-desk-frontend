@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
 import { useAuthStore } from "@/store/auth-store";
+import { useThemeStore } from "@/store/theme-store";
 
 // El splash se queda hasta que sepamos si hay sesion, para no parpadear el login
 // a quien ya tenia un token guardado.
@@ -14,10 +15,12 @@ void SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const status = useAuthStore((state) => state.status);
   const bootstrap = useAuthStore((state) => state.bootstrap);
+  const hydrateTheme = useThemeStore((state) => state.hydrate);
 
   useEffect(() => {
+    void hydrateTheme();
     void bootstrap();
-  }, [bootstrap]);
+  }, [hydrateTheme, bootstrap]);
 
   useEffect(() => {
     if (status !== "hydrating") void SplashScreen.hideAsync();

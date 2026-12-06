@@ -55,6 +55,11 @@ export function usePaginated<ItemT>(
   useEffect(() => {
     keyOfRef.current = keyOf;
   }, [keyOf]);
+  // Para que `has` y `remove` miren la lista sin cambiar de identidad con ella.
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   const load = useCallback(
     async (target: number, mode: LoadMode) => {
@@ -124,6 +129,34 @@ export function usePaginated<ItemT>(
     void load(pageRef.current + 1, 'more');
   }, [hasMore, load]);
 
+  /** Recarga la pagina 1 sin el spinner de tirar desde arriba. */
+  const revalidate = useCallback(() => {
+    void load(1, 'reload');
+  }, [load]);
+
+  const has = useCallback((key: string) => {
+    const getKey = keyOfRef.current;
+    return getKey ? itemsRef.current.some((item) => getKey(item) === key) : false;
+  }, []);
+
+  /** Sustituye un item ya cargado. Si no esta, no hace nada. */
+  const update = useCallback((next: ItemT) => {
+    const getKey = keyOfRef.current;
+    if (!getKey) return;
+    setItems((current) =>
+      current.map((item) => (getKey(item) === getKey(next) ? next : item)),
+    );
+  }, []);
+
+  const remove = useCallback((key: string) => {
+    const getKey = keyOfRef.current;
+    if (!getKey || !itemsRef.current.some((item) => getKey(item) === key)) return;
+    setItems((current) => current.filter((item) => getKey(item) !== key));
+    setTotal((current) => Math.max(0, current - 1));
+  }, []);
+
+  const isPastFirstPage = useCallback(() => pageRef.current > 1, []);
+
   // Monta y, despues, cada cambio de `search`: siempre vuelta a la pagina 1.
   useEffect(() => {
     // La regla marca cualquier carga disparada desde un efecto, pase o no por
@@ -145,5 +178,10 @@ export function usePaginated<ItemT>(
     hasMore,
     refresh,
     loadMore,
+    revalidate,
+    has,
+    update,
+    remove,
+    isPastFirstPage,
   };
 }

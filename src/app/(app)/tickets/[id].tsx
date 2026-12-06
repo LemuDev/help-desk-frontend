@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -10,10 +10,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Badge } from "@/components/badge";
 import { DetailCard, formatDate, InfoRow } from "@/components/detail-card";
 import { EditModal } from "@/components/edit-modal";
 import type { FormField } from "@/components/form-modal";
 import { TicketActions } from "@/components/ticket-actions";
+import { useTicketEvents } from "@/hooks/use-ticket-events";
 import { useTheme } from "@/hooks/use-theme";
 import { toApiError } from "@/lib/api";
 import { initials } from "@/lib/initials";
@@ -23,7 +25,6 @@ import {
   TICKET_PRIORITY_TONES,
   TICKET_STATUS_LABELS,
   TICKET_STATUS_TONES,
-  type BadgeTone,
 } from "@/lib/ticket-labels";
 import { fetchProduct } from "@/services/catalog";
 import { fetchBranch, fetchCompany } from "@/services/companies";
@@ -53,10 +54,16 @@ export default function TicketDetailScreen() {
   // Subirlo relanza la carga: es el "Reintentar".
   const [attempt, setAttempt] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
+  // Solo vale la ultima recarga: una mas vieja podria llegar despues.
+  const liveRequestRef = useRef(0);
+  // Llego un aviso con el formulario abierto: se aplica al cerrarlo.
+  const hasHeldUpdateRef = useRef(false);
 
   useEffect(() => {
     // Si cambia el id (o se sale) antes de que llegue, la respuesta se descarta.
     let isCurrent = true;
+    liveRequestRef.current += 1;
+    hasHeldUpdateRef.current = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga contra la API, como `DetailView`.
     setState({ ticket: null, isLoading: true, error: null });
     fetchTicket(id)
@@ -81,6 +88,54 @@ export default function TicketDetailScreen() {
   const { ticket, isLoading, error } = state;
   const replace = (next: Ticket) =>
     setState({ ticket: next, isLoading: false, error: null });
+
+  const showGone = () => {
+    setIsEditing(false);
+    setState({
+      ticket: null,
+      isLoading: false,
+      error: "Este ticket ya no esta disponible.",
+    });
+  };
+
+  /** Sin pasar por `isLoading`: la pantalla no parpadea con cada aviso. */
+  const reloadSilently = () => {
+    liveRequestRef.current += 1;
+    const request = liveRequestRef.current;
+    fetchTicket(id)
+      .then((next) => {
+        if (request === liveRequestRef.current) replace(next);
+      })
+      .catch((cause) => {
+        if (request !== liveRequestRef.current) return;
+        // Otro fallo (sin red) no borra lo que se ve: ya llegara otro aviso.
+        if (toApiError(cause).status === 404) showGone();
+      });
+  };
+
+  useTicketEvents((event) => {
+    if (event.type === "ticket" && event.ticket_id !== id) return;
+    if (event.type === "ticket" && event.event === "deleted") {
+      liveRequestRef.current += 1;
+      showGone();
+      return;
+    }
+    // `EditModal` lleva `key={ticket.updated_at}`: se remontaria y perderia lo
+    // que se esta escribiendo.
+    if (isEditing) {
+      hasHeldUpdateRef.current = true;
+      return;
+    }
+    reloadSilently();
+  });
+
+  const finishEditing = () => {
+    setIsEditing(false);
+    if (hasHeldUpdateRef.current) {
+      hasHeldUpdateRef.current = false;
+      reloadSilently();
+    }
+  };
 
   // Un ticket cerrado no se edita (409 en `update_ticket`): primero se reabre.
   const canEdit =
@@ -226,10 +281,10 @@ export default function TicketDetailScreen() {
             priority: ticket.priority,
           }}
           submit={(changes) => updateTicket(ticket.id, changes)}
-          onClose={() => setIsEditing(false)}
+          onClose={finishEditing}
           onSaved={(saved) => {
-            setIsEditing(false);
             replace(saved);
+            finishEditing();
           }}
         />
       ) : null}
@@ -363,15 +418,6 @@ function TicketInfo({
         />
       ) : null}
     </DetailCard>
-  );
-}
-
-
-function Badge({ tone, label }: { tone: BadgeTone; label: string }) {
-  return (
-    <View className={`rounded-full px-3 py-1 ${tone.container}`}>
-      <Text className={`text-xs font-semibold ${tone.text}`}>{label}</Text>
-    </View>
   );
 }
 

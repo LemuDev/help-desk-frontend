@@ -2,6 +2,8 @@
 // Los colores espejan `src/constants/theme.ts`: el sufijo `-dark` es el valor
 // de `Colors.dark`, asi que cada token se usa como `bg-surface dark:bg-surface-dark`.
 module.exports = {
+  // `class` y no `media`: con `media` el tema no se puede cambiar desde la app.
+  darkMode: 'class',
   content: ['./src/**/*.{js,jsx,ts,tsx}'],
 
   presets: [require('nativewind/preset')],

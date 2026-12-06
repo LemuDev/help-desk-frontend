@@ -1,9 +1,13 @@
 import { create } from 'zustand';
 
 import { registerUnauthorizedHandler, setAuthToken, toApiError } from '@/lib/api';
+import { disablePush } from '@/lib/push';
 import { clearStoredToken, getStoredToken, setStoredToken } from '@/lib/token-storage';
 import { fetchMe, login as loginRequest } from '@/services/auth';
 import type { AuthStatus, CurrentUser, LoginPayload } from '@/types';
+
+/** La API puede estar caida: cerrar sesion no se queda esperandola. */
+const PUSH_LOGOUT_TIMEOUT_MS = 2000;
 
 type AuthState = {
   /** El de `/auth/me`: trae los permisos con los que se arman los guards. */
@@ -80,6 +84,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
+    // Antes de quitar el token: la baja del dispositivo va autenticada.
+    await Promise.race([
+      disablePush(),
+      new Promise((resolve) => setTimeout(resolve, PUSH_LOGOUT_TIMEOUT_MS)),
+    ]);
     // El backend no tiene endpoint de logout: el JWT es stateless y caduca en 1 dia.
     setAuthToken(null);
     await clearStoredToken();
